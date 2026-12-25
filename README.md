@@ -28,12 +28,12 @@ https://github.com/CADO-Studio/choi-jinseop-ong
 내가 직접 고친 파일은 덮어쓰기 전에 물어봐 줘. 설치가 끝나면 바뀐 점을 짧게 알려 줘.
 ```
 
-### 매주 자동으로 업데이트하기
+### 2주에 한 번 자동으로 업데이트하기
 
 컴퓨터마다 한 번씩 설정해요. 정해진 시간에 컴퓨터와 Codex 앱이 켜져 있어야 해요. [자동화 안내](https://developers.openai.com/codex/app/automations/)
 
 ```text
-매주 월요일 오전 10시에 이 컴퓨터의 최진섭 옹(choi-jinseop-ong) 스킬을 자동으로 업데이트하는 예약 작업을 만들어 줘.
+격주 월요일 오전 10시에 이 컴퓨터의 최진섭 옹(choi-jinseop-ong) 스킬을 자동으로 업데이트하는 예약 작업을 만들어 줘. 이미 같은 작업이 있으면 새로 만들지 말고 주기만 격주로 바꿔 줘.
 https://github.com/CADO-Studio/choi-jinseop-ong 의 main과 비교해서 새 버전이 있을 때만 실행해 줘.
 기존 스킬을 백업하고 같은 위치에 업데이트한 뒤 설치를 확인해 줘.
 내가 고친 파일이 있거나 설치 위치가 불분명하면 변경하지 말고 알려 줘.
