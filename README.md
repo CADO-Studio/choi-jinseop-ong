@@ -15,6 +15,30 @@ SKILL.md와 agents, assets, references, scripts 폴더가 모두 설치됐는지
 
 설치가 잘 안 되면 **Code → Download ZIP**을 눌러요. 받은 파일을 Codex에 첨부하고 “이 파일에서 최진섭 옹 스킬을 설치해 줘”라고 말해요.
 
+## 이미 설치했다면
+
+아래 두 방법 중 하나를 골라 Codex 대화창에 붙여 넣으세요.
+
+### 지금 한 번 업데이트하기
+
+```text
+내 컴퓨터에 설치된 최진섭 옹(choi-jinseop-ong) 스킬을 아래 저장소의 main 최신 버전과 비교해 줘.
+https://github.com/CADO-Studio/choi-jinseop-ong
+이미 최신이면 그대로 두고, 새 버전이 있으면 기존 스킬을 백업한 뒤 같은 위치에 업데이트해 줘.
+내가 직접 고친 파일은 덮어쓰기 전에 물어봐 줘. 설치가 끝나면 바뀐 점을 짧게 알려 줘.
+```
+
+### 매주 자동으로 업데이트하기
+
+컴퓨터마다 한 번씩 설정해요. 정해진 시간에 컴퓨터와 Codex 앱이 켜져 있어야 해요. [자동화 안내](https://developers.openai.com/codex/app/automations/)
+
+```text
+매주 월요일 오전 10시에 이 컴퓨터의 최진섭 옹(choi-jinseop-ong) 스킬을 자동으로 업데이트하는 예약 작업을 만들어 줘.
+https://github.com/CADO-Studio/choi-jinseop-ong 의 main과 비교해서 새 버전이 있을 때만 실행해 줘.
+기존 스킬을 백업하고 같은 위치에 업데이트한 뒤 설치를 확인해 줘.
+내가 고친 파일이 있거나 설치 위치가 불분명하면 변경하지 말고 알려 줘.
+```
+
 ## 처음 만들어 보기
 
 설치가 끝나면 라이노를 열고 Codex에 이렇게 말해 보세요.
