@@ -1,3 +1,4 @@
+#! python 2
 # -*- coding: utf-8 -*-
 """Rhino 8/9 IronPython. All slider values use the template's native units."""
 import os
@@ -59,10 +60,13 @@ def solve(crv, doc, settings=None):
     gh = Rhino.RhinoApp.GetPlugInObject("Grasshopper")
     if gh is None:
         raise RuntimeError(u"Grasshopper를 불러올 수 없습니다.")
-    if not gh.IsEditorLoaded():
+    # Rhino 8 reports no editor even after a successful headless startup.
+    ready = "choi-jinseop-ong.gh-headless"
+    if not sc.sticky.get(ready) and not gh.IsEditorLoaded():
         gh.RunHeadless()
     import Grasshopper as GH
     K = GH.Kernel
+    sc.sticky[ready] = True
     if not K.GH_Document.EnableSolutions:
         raise RuntimeError(u"Grasshopper 전체 계산이 꺼져 있습니다.")
     io = K.GH_DocumentIO()
@@ -155,4 +159,3 @@ if __name__ == "__main__":
     if source:
         layer,ids,values = generate(source)
         print(layer)
-

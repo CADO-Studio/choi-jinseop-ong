@@ -28,7 +28,7 @@
 
 ## 실행
 
-Rhino 8·9의 IronPython에서 [mold.py](../scripts/mold.py)를 실행한다. 스킬 폴더는 현재 읽은 SKILL.md의 실제 상위 경로로, 대상 ID는 최신 객체의 GUID로 대체한다. 선택을 기다릴 필요가 없으면 RhinoCode를 통해 아래처럼 호출한다.
+Rhino 8·9의 IronPython 2에서 [mold.py](../scripts/mold.py)를 실행한다. 스킬 폴더는 현재 읽은 SKILL.md의 실제 상위 경로로, 대상 ID는 최신 객체의 GUID로 대체한다. 선택을 기다릴 필요가 없으면 RhinoCode를 통해 아래처럼 호출한다.
 
 ```python
 # coding: utf-8
@@ -42,5 +42,11 @@ layer, ids, values = m.generate(System.Guid(curve_id))
 - 계산 후 두 솔리드를 같은 문서의 새 몰드 레이어에 한 번만 추가한다. 별도 Bake는 하지 않는다. R은 본체, B는 로컬 +X 쪽 석고벽 한쪽이다. 반대쪽을 요청하면 커브 중심을 지나는 로컬 YZ 평면에 B만 거울 복사한다.
 - 원본 커브와 GH 파일은 변경하지 않는다. 생성물은 고정된 Brep이다. 커브가 바뀌면 다시 실행하고 성공한 뒤 같은 원본의 직전 결과 레이어만 숨겨 잠근다. 객체의 SourceCurve와 슬라이더 속성으로 이전 단계를 식별한다.
 - 커브 평면에서 R의 치수와 중심, 두 객체의 닫힘, B의 방향과 공차를 확인한다. 사용값과 레이어를 보여 주고 저장 동의를 기다린다.
+
+## 설치 후 호환성 확인
+
+Rhino에서 `_RunPythonScript`로 [test_mold.py](../scripts/test_mold.py)를 실행한다. 임시 문서에서 기울어진 직사각형과 원을 mm·cm 단위로 각각 검증한다. 박스형과 원형 모두 두 단위에서 `PASS`가 나오는지 확인한다. 첫 실행에는 Grasshopper 로딩과 계산이 끝날 때까지 기다린다. 명령 전달 성공만으로 완료를 판단하거나 실행 중 같은 작업을 다시 보내지 않는다.
+
+두 버전에서 같은 파일을 사용하도록 배포용 템플릿은 Grasshopper 1.0.0008 형식으로 유지한다. Rhino 9에서 다시 저장한 파일을 그대로 배포하면 Rhino 8에서 열 때 버전 경고가 나타날 수 있다.
 
 템플릿 출처는 [최진섭 옹 저장소](https://github.com/CADO-Studio/choi-jinseop-ong/tree/5e1a71c0d55a01515c5b6dc156d3d409c013b9a8)의 박스형 몰드 템플릿.gh와 원형 몰드 템플릿.gh다.
