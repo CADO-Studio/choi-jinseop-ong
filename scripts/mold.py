@@ -188,42 +188,49 @@ def ask_value(prompt, default, lo, hi, caption, art, places):
 
 
 def request_settings(sliders, dims, settings):
-    changes = dict(settings)
     order = ROUND if D in dims else BOX
     if set(sliders) != set(order).union(dims):
         raise ValueError(u"몰드 템플릿의 수치값 목록을 확인하세요.")
-    missing = [name for name in order if name not in changes]
-    for i, name in enumerate(missing, 1):
-        s = sliders[name]
-        label = u"본체 높이" if name == u"박스 Z축 길이" else name
+    for name in settings:
+        if name not in order:
+            raise ValueError(u"알 수 없는 수치값: " + name)
 
-        unit = u"°" if name == ANGLE else u" mm"
+    changes = {}
+    missing = [name for name in order if name not in settings]
+    for name in list(settings) + missing:
+        s = sliders[name]
         lo, hi = float(s.Slider.Minimum), float(s.Slider.Maximum)
+        places = 3 if str(s.Slider.Type) == "Integer" else s.Slider.DecimalPlaces
         if name == ANGLE:
-            label, lo, hi = u"경첩 각도 (수직 기준)", 0.0, 89.999
-        default = DEFAULTS.get(name, float(s.CurrentValue))
-        prompt = u"[%d/%d] %s 수치값 (%g~%g%s)" % (i, len(missing), label, lo, hi, unit)
-        places = 3 if name == ANGLE or str(s.Slider.Type) == "Integer" else s.Slider.DecimalPlaces
-        caption, art = guide(name, D in dims)
-        while True:
+            lo, hi, places = 0.0, 89.999, 3
+        if name == u"경첩 높이":
+            lo = max(lo, 0.001)
+        if name in settings:
+            value = float(settings[name])
+            if not valid_value(value, lo, hi, places):
+                raise ValueError(u"%s 범위 %g~%g, 소수점 %d자리까지" % (name,lo,hi,places))
+        else:
+            step = missing.index(name) + 1
+            label = u"본체 높이" if name == u"박스 Z축 길이" else name
+            if name == ANGLE:
+                label = u"경첩 각도 (수직 기준)"
+            unit = u"°" if name == ANGLE else u" mm"
+            default = DEFAULTS.get(name, float(s.CurrentValue))
+            prompt = u"[%d/%d] %s 수치값 (%g~%g%s)" % (step, len(missing), label, lo, hi, unit)
+            caption, art = guide(name, D in dims)
             value = ask_value(prompt, default, lo, hi, caption, art, places)
             if value is None:
                 raise MoldCancelled()
-            if valid_value(value, lo, hi, places):
-                changes[name] = value
-                break
-
+        changes[name] = value
     return changes
 
 
 def hinge_parameters(values):
-    angle = float(values[ANGLE])
-    height = float(values[u"경첩 높이"])
+    angle = values[ANGLE]
+    height = values[u"경첩 높이"]
     box = X in values
-    depth = float(values[u"경첩 가로 길이" if box else u"경첩 깊이"])
-    span = float(values[u"경첩 세로 길이" if box else u"경첩 너비"])
-    if not 0 <= angle < 90 or height <= 0:
-        raise ValueError(u"경첩 각도는 0° 이상 90° 미만, 높이는 0보다 커야 합니다.")
+    depth = values[u"경첩 가로 길이" if box else u"경첩 깊이"]
+    span = values[u"경첩 세로 길이" if box else u"경첩 너비"]
     inset = height * math.tan(math.radians(angle))
     if inset >= min(depth, span):
         raise ValueError(u"경첩 윗면이 사라집니다. 높이 또는 각도를 줄여 주세요.")
@@ -312,12 +319,9 @@ def solve(crv, doc, settings=None):
     try:
         cluster, = [o for o in graph.Objects if o.Name=="Cluster"]
         sliders = {o.NickName:o for o in graph.Objects if o.Name=="Number Slider"}
-        for name in settings:
-            if name not in sliders:
-                raise ValueError(u"알 수 없는 수치값: "+name)
         changes = request_settings(sliders, dims, settings)
         changes.update(dims)
-        angle = float(changes[ANGLE])
+        angle = changes[ANGLE]
         changes[ANGLE], inset = hinge_parameters(changes)
         sliders[ANGLE].Slider.Type = GH.GUI.Base.GH_SliderAccuracy.Float
         sliders[ANGLE].Slider.DecimalPlaces = 6

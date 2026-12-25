@@ -1,4 +1,4 @@
 interface:
   display_name: "Choi-JinSeop Ong"
-  short_description: "라이노 수업용 도자기 SubD 모델링과 단계별 레이어 백업"
+  short_description: "라이노에서 도자기·손잡이 SubD 모델링, 석고 몰드 생성과 단계별 복원"
   default_prompt: "$choi-jinseop-ong으로 라이노에서 수정하기 쉬운 도자기 SubD를 만들어 줘."

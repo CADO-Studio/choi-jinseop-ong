@@ -18,8 +18,6 @@ def check_inputs(source, doc, is_box):
         calls.append(prompt)
         if len(calls) == 1:
             return None
-        if len(calls) == 3:
-            return 501
         if u"석고벽 높이" in prompt:
             assert default == 150
         return default
@@ -33,8 +31,8 @@ def check_inputs(source, doc, is_box):
         except mold.MoldCancelled:
             assert before == (doc.Layers.Count, doc.Objects.Count)
         result = mold.generate(source, None, doc)
-        assert len(calls) == 11 and calls[2] == calls[3]
-        prompts = calls[1:3] + calls[4:]
+        prompts = calls[1:]
+        assert len(prompts) == 9
         assert all(p.startswith("[%d/9]" % i) for i,p in enumerate(prompts,1))
         assert u"본체 높이" in prompts[0] and u"수직 기준" in prompts[-1]
         assert (u"경첩 가로 길이" if is_box else u"경첩 깊이") in prompts[5]
@@ -45,7 +43,18 @@ def check_inputs(source, doc, is_box):
 
         curve = doc.Objects.FindId(source).Geometry
         assert mold.solve(curve, doc, settings)[1] == result[2]
-        assert len(calls) == 11
+        assert len(calls) == 10
+        del settings[u"석고벽 높이"]
+        settings[clearance] = 0.25
+        try:
+            mold.solve(curve, doc, settings)
+            raise AssertionError("invalid precision accepted")
+        except ValueError as error:
+            assert clearance in unicode(error)
+        assert len(calls) == 10
+        settings[clearance] = 0.2
+        assert mold.solve(curve, doc, settings)[1] == result[2]
+        assert len(calls) == 11 and calls[-1].startswith("[1/1]") and u"석고벽 높이" in calls[-1]
         return result
     finally:
         mold.ask_value = original
@@ -72,6 +81,8 @@ def check_diagrams():
 
 
 def check(unit):
+    assert not mold.valid_value(501, 0, 500, 3)
+    assert mold.valid_value(150, 0, 500, 3)
     check_diagrams()
     doc = R.RhinoDoc.CreateHeadless(None)
     try:
