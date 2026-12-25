@@ -1,7 +1,8 @@
 #! python 2
 # -*- coding: utf-8 -*-
-"""Rhino 8/9 IronPython. All slider values use the template's native units."""
+"""Rhino 8/9 IronPython. Lengths in mm, hinge draft in degrees from vertical."""
 import os
+import math
 import System
 import Rhino
 import scriptcontext as sc
@@ -52,6 +53,241 @@ def measure(crv, doc):
     return kind, dims, plane, scale
 
 
+class MoldCancelled(Exception):
+    pass
+
+
+ANGLE = u"경첩 각도"
+COMMON = [u"박스 Z축 길이", u"석고벽 높이", u"석고벽 두께", u"석고벽 날개 길이"]
+BOX = COMMON + [u"박스와 석고벽 공차", u"경첩 가로 길이", u"경첩 세로 길이", u"경첩 높이", ANGLE]
+ROUND = COMMON + [u"원과 석고벽 공차", u"경첩 깊이", u"경첩 너비", u"경첩 높이", ANGLE]
+
+DEFAULTS = {ANGLE: 30.0, u"박스 Z축 길이": 30.0, u"석고벽 높이": 150.0,
+            u"박스와 석고벽 공차": 0.2, u"원과 석고벽 공차": 0.2}
+
+
+# Use fixed-width diagrams with the plane labeled in Korean.
+GUIDES = [
+    (u"옆면 · XY평면에서 본체 바닥까지 내려가는 높이",
+     u"XY평면 +-------------+  ^\n"
+     "       |             |  |\n"
+     "       |             |  ?\n"
+     "       +-------------+  v"),
+    (u"옆면 · XY평면에서 석고벽 위쪽 끝까지 올라가는 높이",
+     "                 +--+  ^\n"
+     "                 |  |  ?\n"
+     "                 |  |  |\n"
+     u"XY평면 +-------+ |  |  v\n"
+     "       +-------+ +--+"),
+    (u"위에서 본 단면 · 석고벽 안쪽 면부터 바깥 면까지",
+     "                 <--?-->\n"
+     "  +---------+    +-----+\n"
+     "  |         |    |#####|\n"
+     "  +---------+    +-----+"),
+    (u"위에서 본 모습 · 석고벽 날개는 클램프로 잡아 고정하는 부위입니다.\n석고벽 바깥쪽에서 날개 끝까지의 길이를 정합니다.",
+     "  ^  +---+\n"
+     "  ?  |###|\n"
+     "  v  |###+-------------+\n"
+     "     |#################|\n"
+     "     +-----------------+"),
+    (u"위에서 본 단면 · 본체와 석고벽 사이 한쪽 틈",
+     "            <--?-->\n"
+     "  +---------+     +----+\n"
+     "  |         |     |####|\n"
+     "  +---------+     +----+"),
+    (u"위에서 본 경첩 밑면 · 본체 외곽에서 안쪽으로 들어오는 거리",
+     "  +--------------------+\n"
+     "  |           +--------+\n"
+     "  |           |<--?--->|\n"
+     "  |           +--------+\n"
+     "  +--------------------+"),
+    (u"위에서 본 경첩 밑면 · 중심선에서 한쪽 끝까지 (전체는 두 배)",
+     "  +--------------------+\n"
+     "  |           +--------+  ^\n"
+     "  |           |        |  ?\n"
+     "  |- - - - - -|- - - - |  v\n"
+     "  |           |        |\n"
+     "  |           +--------+\n"
+     "  +--------------------+"),
+    (u"옆면 · 본체 윗면(XY평면)에서 경첩 꼭대기까지",
+     "           _______      ^\n"
+     "          /       \\     ?\n"
+     u"XY평면 +-+---------+-+  v\n"
+     "       |             |"),
+    (u"경첩 단면 · 점선은 수직선입니다. 안쪽 면과 양 끝면에 적용합니다.",
+     "       :    +--------\n"
+     "       : ? /\n"
+     "       :  /\n"
+     "       : /\n"
+     "  -----+-------------"),
+]
+
+
+def guide(name, is_round):
+    index = (ROUND if is_round else BOX).index(name)
+    caption, art = GUIDES[index]
+    if is_round and index == 5:
+        caption = u"원형 경첩 · 원의 오른쪽 끝에서 안쪽으로 들어오는 깊이"
+        art = "          .--.\n        / +---.\n       |  |<?->)\n        \\ +---'\n          '--'"
+    if is_round and index == 6:
+        art = "          .--.\n        / +---.  ^\n       |  |   |  ?\n       |- |- -)  v\n       |  |   |\n        \\ +---'\n          '--'"
+    return caption, art
+
+
+def show_step(dialog):
+    return dialog.ShowModal(Rhino.UI.RhinoEtoApp.MainWindow)
+
+
+def valid_value(value, lo, hi, places):
+    return lo <= value <= hi and abs(value - round(value, places)) <= 1e-8
+
+
+def ask_value(prompt, default, lo, hi, caption, art, places):
+    import Eto.Forms as F
+    import Eto.Drawing as E
+    dialog = F.Dialog[bool]()
+    try:
+        dialog.Title = u"몰드 수치값"
+        layout = F.DynamicLayout()
+        layout.Padding = E.Padding(18)
+        layout.Spacing = E.Size(10, 10)
+        layout.AddRow(F.Label(Text=prompt))
+        layout.AddRow(F.Label(Text=caption))
+        preview = F.Label(Text=art, Font=E.Font(E.FontFamilies.Monospace, 13))
+        layout.AddRow(preview)
+        layout.AddRow(F.Label(Text=u"? 표시가 이번 수치값입니다. 그림은 실제 비율과 다릅니다."))
+        field = F.TextBox(Text=u"%g" % default)
+        layout.AddRow(field)
+        error = F.Label(Text=u"기본값 %g · 입력한 수치값은 Enter로 확정합니다." % default)
+        layout.AddRow(error)
+        ok = F.Button(Text=u"확인")
+        cancel = F.Button(Text=u"취소")
+        def accept(sender, event):
+            try:
+                value = float(field.Text)
+                if not valid_value(value, lo, hi, places):
+                    raise ValueError()
+            except ValueError:
+                error.Text = u"%g~%g 범위에서 소수점 %d자리까지 입력하세요." % (lo,hi,places)
+                return
+            dialog.Close(True)
+        ok.Click += accept
+        cancel.Click += lambda sender,event: dialog.Close(False)
+        dialog.DefaultButton = ok
+        dialog.AbortButton = cancel
+        layout.AddSeparateRow(None, cancel, ok)
+        dialog.Content = layout
+        def focus_input(sender, event):
+            field.Focus()
+            field.SelectAll()
+        dialog.Shown += focus_input
+        if show_step(dialog):
+            return float(field.Text)
+    finally:
+        dialog.Dispose()
+
+
+def request_settings(sliders, dims, settings):
+    changes = dict(settings)
+    order = ROUND if D in dims else BOX
+    if set(sliders) != set(order).union(dims):
+        raise ValueError(u"몰드 템플릿의 수치값 목록을 확인하세요.")
+    missing = [name for name in order if name not in changes]
+    for i, name in enumerate(missing, 1):
+        s = sliders[name]
+        label = u"본체 높이" if name == u"박스 Z축 길이" else name
+
+        unit = u"°" if name == ANGLE else u" mm"
+        lo, hi = float(s.Slider.Minimum), float(s.Slider.Maximum)
+        if name == ANGLE:
+            label, lo, hi = u"경첩 각도 (수직 기준)", 0.0, 89.999
+        default = DEFAULTS.get(name, float(s.CurrentValue))
+        prompt = u"[%d/%d] %s 수치값 (%g~%g%s)" % (i, len(missing), label, lo, hi, unit)
+        places = 3 if name == ANGLE or str(s.Slider.Type) == "Integer" else s.Slider.DecimalPlaces
+        caption, art = guide(name, D in dims)
+        while True:
+            value = ask_value(prompt, default, lo, hi, caption, art, places)
+            if value is None:
+                raise MoldCancelled()
+            if valid_value(value, lo, hi, places):
+                changes[name] = value
+                break
+
+    return changes
+
+
+def hinge_parameters(values):
+    angle = float(values[ANGLE])
+    height = float(values[u"경첩 높이"])
+    box = X in values
+    depth = float(values[u"경첩 가로 길이" if box else u"경첩 깊이"])
+    span = float(values[u"경첩 세로 길이" if box else u"경첩 너비"])
+    if not 0 <= angle < 90 or height <= 0:
+        raise ValueError(u"경첩 각도는 0° 이상 90° 미만, 높이는 0보다 커야 합니다.")
+    inset = height * math.tan(math.radians(angle))
+    if inset >= min(depth, span):
+        raise ValueError(u"경첩 윗면이 사라집니다. 높이 또는 각도를 줄여 주세요.")
+    ratio = 1.0 - inset / span
+    if ratio < (0.2 if box else 0.5):
+        raise ValueError(u"경첩 끝면이 템플릿 범위를 벗어납니다. 높이 또는 각도를 줄여 주세요.")
+    return (10 * ratio if box else 1 / ratio), inset
+
+
+def equal_draft(body, inset):
+    # GH sets the end slopes. Rebuild the inner plane and its two neighbors
+    # per hinge, retaining the original outer wall and capping the top loops.
+    tol = 0.0001
+    bounds = body.GetBoundingBox(True)
+    pieces = []
+    changed = 0
+    for face in body.Faces:
+        part = face.DuplicateFace(False)
+        points = part.DuplicateVertices()
+        if not points or max(p.Z for p in points) < tol:
+            pieces.append(part)
+            continue
+        if min(p.Z for p in points) > tol:
+            continue
+        if not face.IsPlanar(tol) or len(points) != 4:
+            pieces.append(part)
+            continue
+        low = sorted([p for p in points if p.Z < tol], key=lambda p: (abs(p.X), p.Y))
+        high = sorted([p for p in points if p.Z >= tol], key=lambda p: (abs(p.X), p.Y))
+        if len(low) != 2 or len(high) != 2:
+            raise ValueError(u"경첩 면의 꼭짓점을 확인하세요.")
+        inner = abs(low[0].Y-low[1].Y) > tol
+        if inner and abs(low[0].X-bounds.Center.X) >= bounds.Diagonal.X/2-tol:
+            pieces.append(part)
+            continue
+        if inner:
+            low.sort(key=lambda p:p.Y)
+            high.sort(key=lambda p:p.Y)
+        for i in range(2 if inner else 1):
+            p = high[i]
+            high[i] = G.Point3d(low[i].X + math.copysign(inset,low[i].X), p.Y, p.Z)
+        if inner:
+            pieces.append(G.Brep.CreateFromCornerPoints(low[0],low[1],high[1],high[0],tol))
+        else:
+            # Keep the curved intersection with a cylindrical outer wall.
+            edge, = [e for e in part.Edges if min(e.PointAtStart.DistanceTo(low[1]),
+                      e.PointAtEnd.DistanceTo(low[1])) < tol and
+                      min(e.PointAtStart.DistanceTo(high[1]),e.PointAtEnd.DistanceTo(high[1])) < tol]
+            boundary = [edge.DuplicateCurve(), G.PolylineCurve([high[1], high[0], low[0], low[1]])]
+            loop, = G.Curve.JoinCurves(boundary,tol)
+            end, = G.Brep.CreatePlanarBreps(loop,tol)
+            pieces.append(end)
+        changed += 1
+    joined = G.Brep.JoinBreps(pieces,tol)
+    if changed != 6 or not joined or len(joined) != 1:
+        raise ValueError(u"경첩 경사면 연결 실패")
+    result = joined[0].CapPlanarHoles(tol)
+    if not result or not result.IsSolid or not result.IsValid:
+        raise ValueError(u"경첩 윗면 닫기 실패")
+    if result.SolidOrientation == G.BrepSolidOrientation.Inward:
+        result.Flip()
+    return result
+
+
 def solve(crv, doc, settings=None):
     kind, dims, plane, scale = measure(crv,doc)
     settings = settings or {}
@@ -76,11 +312,16 @@ def solve(crv, doc, settings=None):
     try:
         cluster, = [o for o in graph.Objects if o.Name=="Cluster"]
         sliders = {o.NickName:o for o in graph.Objects if o.Name=="Number Slider"}
-        changes = dict(settings)
-        changes.update(dims)
-        for name,value in changes.items():
+        for name in settings:
             if name not in sliders:
-                raise ValueError(u"알 수 없는 변수: "+name)
+                raise ValueError(u"알 수 없는 수치값: "+name)
+        changes = request_settings(sliders, dims, settings)
+        changes.update(dims)
+        angle = float(changes[ANGLE])
+        changes[ANGLE], inset = hinge_parameters(changes)
+        sliders[ANGLE].Slider.Type = GH.GUI.Base.GH_SliderAccuracy.Float
+        sliders[ANGLE].Slider.DecimalPlaces = 6
+        for name,value in changes.items():
             s = sliders[name]
             lo, hi = float(s.Slider.Minimum), float(s.Slider.Maximum)
             number = float(value)
@@ -106,6 +347,7 @@ def solve(crv, doc, settings=None):
                 raise ValueError(u"출력 개수 오류: "+p.NickName)
             brep = items[0].ScriptVariable().DuplicateBrep()
             if p.NickName == "R":
+                brep = equal_draft(brep, inset)
                 bb = brep.GetBoundingBox(True)
                 if max(abs(bb.Diagonal.X-dims.get(X,dims.get(D))),abs(bb.Diagonal.Y-dims.get(Y,dims.get(D))),abs(bb.Center.X),abs(bb.Center.Y)) > .002:
                     raise ValueError(u"커브 치수와 본체가 일치하지 않습니다.")
@@ -114,7 +356,9 @@ def solve(crv, doc, settings=None):
             result[p.NickName]=brep
         if set(result)!=set(("R","B")):
             raise ValueError(u"R/B 출력을 확인하세요.")
-        return kind, {k:float(v.CurrentValue) for k,v in sliders.items()}, result
+        values = {k:float(v.CurrentValue) for k,v in sliders.items()}
+        values[ANGLE] = angle
+        return kind, values, result
     finally:
         graph.Dispose()
 
@@ -157,5 +401,8 @@ def generate(curve_id, settings=None, doc=None):
 if __name__ == "__main__":
     source = rs.GetObject(u"몰드 기준 직사각형 또는 원 하나를 선택하세요",rs.filter.curve,preselect=True)
     if source:
-        layer,ids,values = generate(source)
-        print(layer)
+        try:
+            layer,ids,values = generate(source)
+            print(layer)
+        except MoldCancelled:
+            print(u"몰드 생성을 취소했습니다.")
