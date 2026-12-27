@@ -68,17 +68,17 @@ DEFAULTS = {ANGLE: 30.0, u"박스 Z축 길이": 30.0, u"석고벽 높이": 150.0
 
 # Use fixed-width diagrams with the plane labeled in Korean.
 GUIDES = [
-    (u"옆면 · XY평면에서 본체 바닥까지 내려가는 높이",
-     u"XY평면 +-------------+  ^\n"
-     "       |             |  |\n"
-     "       |             |  ?\n"
-     "       +-------------+  v"),
-    (u"옆면 · XY평면에서 석고벽 위쪽 끝까지 올라가는 높이",
-     "                 +--+  ^\n"
-     "                 |  |  ?\n"
-     "                 |  |  |\n"
-     u"XY평면 +-------+ |  |  v\n"
-     "       +-------+ +--+"),
+    (u"옆면 · 그려둔 커브에서 몰드의 몸체 바닥까지 내려가는 높이",
+     u"그려둔 커브 +-------------+  ^\n"
+     "            |             |  |\n"
+     "            |             |  ?\n"
+     "            +-------------+  v"),
+    (u"옆면 · 그려둔 커브에서 석고벽 위쪽 끝까지 올라가는 높이",
+     "                      +--+  ^\n"
+     "                      |  |  ?\n"
+     "                      |  |  |\n"
+     u"그려둔 커브 +-------+ |  |  v\n"
+     "            +-------+ +--+"),
     (u"위에서 본 단면 · 석고벽 안쪽 면부터 바깥 면까지",
      "                 <--?-->\n"
      "  +---------+    +-----+\n"
@@ -90,12 +90,12 @@ GUIDES = [
      "  v  |###+-------------+\n"
      "     |#################|\n"
      "     +-----------------+"),
-    (u"위에서 본 단면 · 본체와 석고벽 사이 한쪽 틈",
+    (u"위에서 본 단면 · 몰드의 몸체와 석고벽 사이 한쪽 틈",
      "            <--?-->\n"
      "  +---------+     +----+\n"
      "  |         |     |####|\n"
      "  +---------+     +----+"),
-    (u"위에서 본 경첩 밑면 · 본체 외곽에서 안쪽으로 들어오는 거리",
+    (u"위에서 본 경첩 밑면 · 몰드의 몸체 외곽에서 안쪽으로 들어오는 거리",
      "  +--------------------+\n"
      "  |           +--------+\n"
      "  |           |<--?--->|\n"
@@ -109,11 +109,11 @@ GUIDES = [
      "  |           |        |\n"
      "  |           +--------+\n"
      "  +--------------------+"),
-    (u"옆면 · 본체 윗면(XY평면)에서 경첩 꼭대기까지",
-     "           _______      ^\n"
-     "          /       \\     ?\n"
-     u"XY평면 +-+---------+-+  v\n"
-     "       |             |"),
+    (u"옆면 · 그려둔 커브에서 경첩 꼭대기까지 올라가는 높이",
+     "                _______      ^\n"
+     "               /       \\     ?\n"
+     u"그려둔 커브 +-+---------+-+  v\n"
+     "            |             |"),
     (u"경첩 단면 · 점선은 수직선입니다. 안쪽 면과 양 끝면에 적용합니다.",
      "       :    +--------\n"
      "       : ? /\n"
@@ -211,7 +211,9 @@ def request_settings(sliders, dims, settings):
                 raise ValueError(u"%s 범위 %g~%g, 소수점 %d자리까지" % (name,lo,hi,places))
         else:
             step = missing.index(name) + 1
-            label = u"본체 높이" if name == u"박스 Z축 길이" else name
+            label = u"몰드의 몸체 높이" if name == u"박스 Z축 길이" else name
+            if name in (BOX[4], ROUND[4]):
+                label = u"몰드의 몸체와 석고벽 사이 한쪽 공차"
             if name == ANGLE:
                 label = u"경첩 각도 (수직 기준)"
             unit = u"°" if name == ANGLE else u" mm"
@@ -354,7 +356,7 @@ def solve(crv, doc, settings=None):
                 brep = equal_draft(brep, inset)
                 bb = brep.GetBoundingBox(True)
                 if max(abs(bb.Diagonal.X-dims.get(X,dims.get(D))),abs(bb.Diagonal.Y-dims.get(Y,dims.get(D))),abs(bb.Center.X),abs(bb.Center.Y)) > .002:
-                    raise ValueError(u"커브 치수와 본체가 일치하지 않습니다.")
+                    raise ValueError(u"커브 치수와 몰드의 몸체가 일치하지 않습니다.")
             if not brep.Transform(transform) or not brep.IsValid or not brep.IsSolid:
                 raise ValueError(u"닫힌 솔리드 확인 실패: "+p.NickName)
             result[p.NickName]=brep

@@ -34,7 +34,8 @@ def check_inputs(source, doc, is_box):
         prompts = calls[1:]
         assert len(prompts) == 9
         assert all(p.startswith("[%d/9]" % i) for i,p in enumerate(prompts,1))
-        assert u"본체 높이" in prompts[0] and u"수직 기준" in prompts[-1]
+        assert u"몰드의 몸체 높이" in prompts[0] and u"수직 기준" in prompts[-1]
+        assert u"몰드의 몸체" in prompts[4]
         assert (u"경첩 가로 길이" if is_box else u"경첩 깊이") in prompts[5]
         settings = {k:v for k,v in result[2].items() if k not in (mold.X,mold.Y,mold.D)}
         assert len(settings) == 9 and settings[mold.ANGLE] == 30
@@ -72,7 +73,7 @@ def check_diagrams():
                 caption, art = mold.guide(name, is_round)
                 assert art.count("?") == 1
                 if i in (0, 1, 7):
-                    assert u"XY평면" in art and u"XY평면" in caption
+                    assert u"그려둔 커브" in art and u"그려둔 커브" in caption
                 if i == 3:
                     assert u"클램프로 잡아 고정" in caption
                 assert mold.ask_value(name, 2, 0, 10, caption, art, 3) == 2
